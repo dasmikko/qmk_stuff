@@ -322,6 +322,58 @@ void keyboard_pre_init_user(void) {
 }
 
 
+// Quantum painter
+#ifdef QUANTUM_PAINTER_ENABLE
+#include "qp.h"
+
+// Display handles
+painter_device_t lcd_left;
+painter_device_t lcd_right;
+
+// Layer names - customize these to match your layers
+const char* layer_names[] = {
+    "Base",
+    "Lower",
+    "Raise",
+    "Adjust",
+    "Fn",
+};
+
+void keyboard_post_init_user(void) {
+    // Initialize displays
+    lcd_left = qp_sh1106_make_i2c_device(128, 64, 0x3C);
+    lcd_right = qp_sh1106_make_i2c_device(128, 64, 0x3D);
+    
+    qp_init(lcd_left, QP_ROTATION_0);  // Changed from QP_ROTATION_0
+    qp_init(lcd_right, QP_ROTATION_0); // Changed from QP_ROTATION_0
+    
+    // Clear screens
+    qp_rect(lcd_left, 0, 0, 127, 63, 0, 0, 0, true);
+    qp_rect(lcd_right, 0, 0, 127, 63, 0, 0, 0, true);
+}
+
+layer_state_t layer_state_set_user(layer_state_t state) {
+    uint8_t layer = get_highest_layer(state);
+    
+    // Clear left display
+    qp_rect(lcd_left, 0, 0, 127, 63, 0, 0, 0, true);
+    
+    // Draw a simple layer indicator (boxes for each layer)
+    for (uint8_t i = 0; i < 5; i++) {
+        if (i == layer) {
+            // Filled box for active layer
+            qp_rect(lcd_left, 10 + (i * 22), 20, 10 + (i * 22) + 18, 44, 255, 255, 255, true);
+        } else {
+            // Empty box for inactive layers
+            qp_rect(lcd_left, 10 + (i * 22), 20, 10 + (i * 22) + 18, 44, 255, 255, 255, false);
+        }
+    }
+    
+    return state;
+}
+#endif
+
+
 
 #ifdef OLED_ENABLE
 // Used to draw on to the oled screen
