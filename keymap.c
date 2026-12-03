@@ -24,7 +24,6 @@ enum layers {
 // Aliases for readability
 #define QWERTY   DF(_QWERTY)
 #define GAMING   DF(_GAMING)
-#define DVORAK   DF(_DVORAK)
 
 #define SYM      MO(_SYM)
 #define SYM_ALT  MO(_SYM_ALT)
@@ -39,16 +38,6 @@ enum layers {
 #define CTL_MINS MT(MOD_RCTL, KC_MINUS)
 #define ALT_ENT  MT(MOD_LALT, KC_ENT)
 
-// Left-hand home row mods
-#define HOME_A LCTL_T(KC_A)
-#define HOME_S LSFT_T(KC_S)
-#define HOME_D LALT_T(KC_D)
-#define HOME_F LGUI_T(KC_F)
-
-// Right-hand home row mods
-#define HOME_J RGUI_T(KC_J)
-#define HOME_K LALT_T(KC_K)
-#define HOME_L LSFT_T(KC_L)
 #define HOME_NUHS RCTL_T(KC_NUHS)
 
 
@@ -56,7 +45,6 @@ enum layers {
 // The notation `mod/tap` denotes a key that activates the modifier `mod` when held down, and
 // produces the key `tap` when tapped (i.e. pressed and released).
 
-/* MT(MOD_RALT, KC_ESC) */
 
 enum custom_keycodes {
     SS_ARROW_FUNC = SAFE_RANGE,
@@ -139,13 +127,15 @@ tap_dance_action_t tap_dance_actions[] = {
 
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     tap_dance_action_t *action;
+    tap_dance_state_t  *state;
 
     switch (keycode) {
         case TD(TD_TAB_ESCAPE):
         case TD(TD_BSPC_DW):
         // list all tap dance keycodes with tap-hold configurations
             action = &tap_dance_actions[TD_INDEX(keycode)];
-            if (!record->event.pressed && action->state.count && !action->state.finished) {
+            state  = tap_dance_get_state(TD_INDEX(keycode));
+            if (!record->event.pressed && state != NULL && state->count && !state->finished) {
                 tap_dance_tap_hold_t *tap_hold = (tap_dance_tap_hold_t *)action->user_data;
                 tap_code16(tap_hold->tap);
             }
@@ -315,63 +305,11 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
 
 void keyboard_pre_init_user(void) {
   // Set our LED pin as output
-  setPinOutput(24);
+  gpio_set_pin_output(24);
   // Turn the LED off
   // (Due to technical reasons, high is off and low is on)
-  writePinHigh(24);
+  gpio_write_pin_high(24);
 }
-
-
-// Quantum painter
-#ifdef QUANTUM_PAINTER_ENABLE
-#include "qp.h"
-
-// Display handles
-painter_device_t lcd_left;
-painter_device_t lcd_right;
-
-// Layer names - customize these to match your layers
-const char* layer_names[] = {
-    "Base",
-    "Lower",
-    "Raise",
-    "Adjust",
-    "Fn",
-};
-
-void keyboard_post_init_user(void) {
-    // Initialize displays
-    lcd_left = qp_sh1106_make_i2c_device(128, 64, 0x3C);
-    lcd_right = qp_sh1106_make_i2c_device(128, 64, 0x3D);
-    
-    qp_init(lcd_left, QP_ROTATION_0);  // Changed from QP_ROTATION_0
-    qp_init(lcd_right, QP_ROTATION_0); // Changed from QP_ROTATION_0
-    
-    // Clear screens
-    qp_rect(lcd_left, 0, 0, 127, 63, 0, 0, 0, true);
-    qp_rect(lcd_right, 0, 0, 127, 63, 0, 0, 0, true);
-}
-
-layer_state_t layer_state_set_user(layer_state_t state) {
-    uint8_t layer = get_highest_layer(state);
-    
-    // Clear left display
-    qp_rect(lcd_left, 0, 0, 127, 63, 0, 0, 0, true);
-    
-    // Draw a simple layer indicator (boxes for each layer)
-    for (uint8_t i = 0; i < 5; i++) {
-        if (i == layer) {
-            // Filled box for active layer
-            qp_rect(lcd_left, 10 + (i * 22), 20, 10 + (i * 22) + 18, 44, 255, 255, 255, true);
-        } else {
-            // Empty box for inactive layers
-            qp_rect(lcd_left, 10 + (i * 22), 20, 10 + (i * 22) + 18, 44, 255, 255, 255, false);
-        }
-    }
-    
-    return state;
-}
-#endif
 
 
 
@@ -380,17 +318,6 @@ layer_state_t layer_state_set_user(layer_state_t state) {
 bool oled_task_user(void) { 
     if (is_keyboard_master()) {
         
-        /*static const char PROGMEM raw_logo[] = {
-            0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,128,128,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,128,192,192,  0,  0,  0,  0,  0,  0,128,128,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,128,128,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0, 12, 12,252,252, 12, 12,  0,252,252, 56, 56,252,252,  0,  0,  0,  0,  0,  0,  0,
-            0,  0,  0,  0,240,240,224,224,112,112, 48, 48, 48,  0,192,224,240,240,176,176,176,240,240,  0,  0,  0,255,255,255,192,224,224,224, 96, 96,  0,  0,  0,248,255, 31, 15, 63,120,240,192,128,  0,255,255,  0,128,192,192,224, 96, 96, 96, 96,224,128,128,  0,  0,  0,  0,  0,  0,  0,  0,255,255,127,112, 48,112,240,224,192,  0,  0,192,192,224,240,112,240,240,192,128,  0,  0,  0,128,128,192, 64, 96, 96,224,128,  0,  0,  0,192,192,128,128,192,192,192,  0,  0,128,128,128,192,192,254,254,248,  0,  0,  0,  0,  0,  0,  0, 
-            0,  0,  0,  0, 63, 63,  3,  0,  0,  0,  0,  0,  0,  0,  7, 15, 31, 59, 57, 49, 49, 49, 49, 48, 56, 56,  1, 31, 31,  3,  7,  7, 14, 14, 12, 28, 28,  0,  7, 63, 60,  0,  0,  0,  0,  3, 15, 31, 31,  1,  0, 15, 15, 13, 12, 12, 12, 12, 12, 15, 15, 15, 30, 28, 24, 24, 24, 24,  0,  0, 31, 31, 24, 24, 24, 28, 30, 15,  7,  0, 31, 63, 57, 48, 48, 48, 56, 56, 31, 31,  0, 14, 31, 31, 27, 24, 24, 24, 12, 15, 31, 28,  0,  0, 31, 31,  3,  3,  1,  1,  0, 28, 63, 63, 51, 49, 49, 56, 60, 31, 31, 60, 56, 48, 48,  0,  0,  0,
-        };*/
-
-        /*static const char PROGMEM qmk_logo[] = {
-            0x99, 0x9A, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E, 0x9E,
-            0xB9, 0xBA
-        };*/
-
         static const char PROGMEM logo[][2][3] = {
             {{0x97, 0x98, 0}, {0xb7, 0xb8, 0}},
             {{0x99, 0x9A, 0}, {0xb9, 0xBA, 0}},
@@ -421,13 +348,9 @@ bool oled_task_user(void) {
         
 
         
-        //oled_write_raw_P(raw_logo, sizeof(raw_logo));
         oled_set_cursor(0, 0);
     
         
-        // sets cursor to (row, column) using charactar spacing (5 rows on 128x32 screen, anything more will overflow back to the top)
-        //sprintf(wpm_str, "WPM:%03d", get_current_wpm());  // edit the string to change wwhat shows up, edit %03d to change how many digits show up
-        //oled_write(wpm_str, false);                       // writes wpm on top left corner of string
 
         // Host Keyboard Layer Status
         oled_write_P(PSTR("Layer: "), false);
@@ -540,8 +463,6 @@ bool oled_task_user(void) {
             oled_set_cursor(0, 0);
             // clang-format on
             oled_write_raw_P(kyria_logo, sizeof(kyria_logo));
-            //oled_set_cursor(10, 7);
-            //oled_write_P(PSTR("rekNa board\n"), false);
         #endif
         
     }  

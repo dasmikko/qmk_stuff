@@ -1,9 +1,5 @@
 CONVERT_TO=rp2040_ce
 
-QUANTUM_PAINTER_ENABLE = no
-QUANTUM_PAINTER_DRIVERS = sh1106_i2c
-OPT_DEFS += -DQUANTUM_PAINTER_LOAD_FONTS_TO_RAM
-
 VIA_ENABLE = yes
 TAP_DANCE_ENABLE = yes
 COMBO_ENABLE = yes
@@ -14,6 +10,7 @@ WPM_ENABLE = yes
 OLED_DRIVER = ssd1306   # Enables the use of OLED displays
 ENCODER_ENABLE = no       # Enables the use of one or more encoders
 RGBLIGHT_ENABLE = yes      # Enable keyboard RGB underglow
+DEBOUNCE_TYPE = sym_eager_pk
 LTO_ENABLE = yes
 CONSOLE_ENABLE = yes
 COMMAND_ENABLE = no
