@@ -18,7 +18,8 @@ enum layers {
     _SYM,
     _FUNCTION,
     _ADJUST,
-    _SYM_ALT
+    _SYM_ALT,
+    _EXTRA // 9th VIA layer (DYNAMIC_KEYMAP_LAYER_COUNT 9), all transparent
 };
 
 
@@ -174,161 +175,63 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 
 
 // clang-format off
+// Layers mirror the VIA layout (Documents/splitkb_kyria.layout.json), so a VIA
+// EEPROM reset after flashing a new build lands on the same layout.
 const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
-/*
- * Base Layer: QWERTY
- *
- * ,-----------------------------------------------.                                    ,-------------------------------------------.
- * |  Tab    |   Q  |   W  |   E  |   R  |   T     |                                    |   Y  |   U  |   I  |   O  |   P  |  Bksp  |
- * |---------+------+------+------+------+---------|                                    |------+------+------+------+------+--------|
- * |  Shift  |   A  |   S  |   D  |   F  |   G     |                                    |   H  |   J  |   K  |   L  | ;  : |  Enter |
- * |---------+------+------+------+------+---------+---------------.      ,-------------+------+------+------+------+------+--------|
- * |  Ctrl   |   Z  |   X  |   C  |   V  |   B     | Left  | Right |      | AltGr|  Up  |   N  |   M  | , ;  | . :  | - _  |  RCTRL |
- * `-----------------------+------+------+---------+-------+-------|      |------+------+------+------+------+----------------------'
- *                         | LGUI | LAlt | Sym_Alt | Space | Nav   |      | Sym  | Down |  ESC | RGUI | Menu |
- *                         `---------------------------------------'      `----------------------------------'
- */
-	[_QWERTY] = LAYOUT(
-        KC_TAB   ,  KC_Q  ,  KC_W  ,  KC_E     ,  KC_R     ,  KC_T          ,                                                                                KC_Y     ,  KC_U   ,  KC_I     ,  KC_O    ,  KC_P       ,  KC_BSPC, 
-        KC_LSFT  ,  KC_A  ,  KC_S  ,  KC_D     ,  KC_F     ,  KC_G          ,                                                                                KC_H     ,  KC_J   ,  KC_K     ,  KC_L    ,  HOME_NUHS  ,  MT(MOD_RSFT, KC_ENT), 
-        KC_LCTL  ,  KC_Z  ,  KC_X  ,  KC_C     ,  KC_V     ,  KC_B          ,  KC_RALT   ,  TFKEYS  ,                                 TGAMING  ,  KC_ESC  ,  KC_N     ,  KC_M   ,  KC_COMM  ,  KC_DOT  ,  KC_SLSH    ,  KC_RCTL, 
-                                      KC_LGUI  ,  KC_LALT  ,  MO(_SYM_ALT)  ,  KC_SPC    ,  NAV     ,                                 SYM      ,  KC_LEFT ,  KC_DOWN  ,  KC_UP  ,  KC_RGHT
+    [_QWERTY] = LAYOUT(
+        KC_TAB, KC_Q, KC_W, KC_E, KC_R, KC_T, KC_Y, KC_U, KC_I, KC_O, KC_P, KC_BSPC,
+        KC_LSFT, KC_A, KC_S, KC_D, KC_F, KC_G, KC_H, KC_J, KC_K, KC_L, KC_BSLS, KC_ENT,
+        KC_LCTL, KC_Z, KC_X, KC_C, KC_V, KC_B, KC_RALT, TT(_FUNCTION), TT(_GAMING), KC_ESC, KC_N, KC_M, KC_COMM, KC_DOT, KC_SLSH, KC_RCTL,
+        KC_LGUI, KC_LALT, MO(_SYM_ALT), KC_SPC, MO(_NAV), MO(_SYM), KC_LEFT, KC_DOWN, KC_UP, KC_RGHT
     ),
-/*
- * Layer: Gaming
- *
- * ,-----------------------------------------------.                                    ,-------------------------------------------.
- * |   Tab   |   1  |   2  |   3  |   4  |   5     |                                    |   6  |   7  |   8  |   9  |   0  |  Bksp  |
- * |---------+------+------+------+------+---------|                                    |------+------+------+------+------+--------|
- * |  Shift  |   A  |   S  |   D  |   F  |   G     |                                    |   H  |   J  |   K  |   L  | ;  : |  Enter |
- * |---------+------+------+------+------+---------+---------------.      ,-------------+------+------+------+------+------+--------|
- * |  Ctrl   |   Z  |   X  |   C  |   V  |   B     | Left  | Right |      | AltGr|  Up  |   N  |   M  | , ;  | . :  | - _  |  RCTRL |
- * `-----------------------+------+------+---------+-------+-------|      |------+------+------+------+------+----------------------'
- *                         | LGUI | LAlt | Sym_Alt | Space | Nav   |      | Sym  | Down |  ESC | RGUI | Menu |
- *                         `---------------------------------------'      `----------------------------------'
- */
     [_GAMING] = LAYOUT(
-        KC_TAB   ,  KC_Q  ,  KC_W  ,  KC_E     ,  KC_R     ,  KC_T          ,                                                                     KC_Y     ,  KC_U   ,  KC_I     ,  KC_O    ,  KC_P       ,  KC_BSPC,
-        KC_LSFT  ,  KC_A  ,  KC_S  ,  KC_D     ,  KC_F     ,  KC_G          ,                                                                     KC_H     ,  KC_J   ,  KC_K     ,  KC_L    ,  HOME_NUHS  ,  MT(MOD_RSFT, KC_ENT), 
-        KC_LCTL  ,  KC_Z  ,  KC_X  ,  KC_C     ,  KC_V     ,  KC_B          ,  KC_RALT   ,  TFKEYS  ,                      TGAMING  ,  KC_ESC  ,  KC_N     ,  KC_M   ,  KC_COMM  ,  KC_DOT  ,  KC_SLSH    ,  KC_RCTL,
-                                      KC_LGUI  ,  KC_LALT  ,  MO(_SYM_ALT)  ,  KC_SPC    ,  SYM     ,                      SYM      ,  KC_LEFT ,  KC_DOWN  ,  KC_UP  ,  KC_RGHT
+        KC_TAB, KC_Q, KC_W, KC_E, KC_R, KC_T, KC_Y, KC_U, KC_I, KC_O, KC_P, KC_BSPC,
+        KC_LSFT, KC_A, KC_S, KC_D, KC_F, KC_G, KC_H, KC_J, KC_K, KC_L, RCTL_T(KC_NUHS), RSFT_T(KC_ENT),
+        KC_LCTL, KC_Z, KC_X, KC_C, KC_V, KC_B, KC_RALT, TT(_FUNCTION), TT(_GAMING), KC_ESC, KC_N, KC_M, KC_COMM, KC_DOT, KC_SLSH, KC_RCTL,
+        KC_LGUI, KC_LALT, MO(_SYM_ALT), KC_SPC, MO(_SYM), MO(_SYM), KC_LEFT, KC_DOWN, KC_UP, KC_RGHT
     ),
-
-/*
- * Layer: ALT Layer
- *
- * ,-------------------------------------------------.                                             ,----------------------------------------------------.
- * |  TAB  |  F9  |  F10  |  F11   |  F12   |  TRNS  |                                             |  NUM7  |  NUM8  |  NUM9  |  /    |   *    |  Bksp  |
- * |-------+------+-------+--------+--------+--------|                                             |--------+--------+--------+-------+--------+--------|
- * |  TRNS |  F5  |  F6   |  F7    |  F8    |  TRNS  |                                             |  NUM4  |  NUM5  |  NUM6  |   +   |  .     |  Enter |
- * |-------+------+-------+--------+--------+--------+---------------.         ,-------------------+--------+--------+--------+-------+--------+--------|
- * |  TRNS |  F1  |  F2   |  F3    |  F4    |  F     |  G      |  H  |         |  LSFT   |  TRNS   |  NUM1  |  NUM2  |  NUM3  | Enter |  TRNS  |  RCTL  |
- * `----------------------+--------+--------+--------+---------+-----|         |---------+---------+--------+--------+--------+-------------------------'
- *                        |  TRNS  |  TRNS  |  C     |  Space  |  V  |         |  LCTL   |  TRNS   |  NUM0  |  ,     |    .   |
- *                        `------------------------------------------'         `----------------------------------------------'
- */
     [_ALT] = LAYOUT(
-        LALT(KC_TAB)  ,  KC_F9  ,  KC_F10  ,  KC_F11   ,  KC_F12   ,  KC_TRNS  ,                                                                            KC_P7  ,  KC_P8      ,  KC_P9    ,  KC_PSLS  ,  KC_PAST  ,  KC_BSPC  ,  
-        KC_TRNS       ,  KC_F5  ,  KC_F6   ,  KC_F7    ,  KC_F8    ,  KC_TRNS  ,                                                                            KC_P4  ,  KC_P5      ,  KC_P6    ,  KC_PPLS  ,  KC_PCMM  ,  KC_ENT  ,  
-        KC_TRNS       ,  KC_F1  ,  KC_F2   ,  KC_F3    ,  KC_F4    ,  KC_TRNS  ,  KC_TRNS  ,  KC_LALT  ,                            KC_LSFT  ,  KC_TRNS  ,  KC_P1  ,  KC_P2      ,  KC_P3    ,  KC_PENT  ,  KC_TRNS  ,  KC_RCTL  , 
-                                              KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                            KC_LCTL  ,  KC_TRNS  ,  KC_P0  ,  KC_KP_DOT  ,  KC_DOT
+        A(KC_TAB), KC_F9, KC_F10, KC_F11, KC_F12, KC_TRNS, KC_P7, KC_P8, KC_P9, KC_PSLS, KC_PAST, KC_BSPC,
+        KC_TRNS, KC_F5, KC_F6, KC_F7, KC_F8, KC_TRNS, KC_P4, KC_P5, KC_P6, KC_PPLS, KC_PCMM, KC_ENT,
+        KC_TRNS, KC_F1, KC_F2, KC_F3, KC_F4, KC_TRNS, KC_TRNS, KC_LALT, KC_LSFT, KC_TRNS, KC_P1, KC_P2, KC_P3, KC_PENT, KC_TRNS, KC_RCTL,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_LCTL, KC_TRNS, KC_P0, KC_PDOT, KC_DOT
     ),
-
-/*
- * Layer: Navigation Layer
- *
- * ,---------------------------------------------------------------.                                           ,----------------------------------------------------.
- * |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  LSFT + PGUP     |                                           |  INS   |  HOME  |  PGUP  |  PAUS  |  LBRC  |  TRNS  |
- * |--------+--------+--------+--------+--------+------------------|                                           |--------+--------+--------+--------+--------+--------|
- * |  TRNS  |  LGUI  |  LALT  |  TRNS  |  TRNS  |  LSFT + PGDN     |                                           |  DEL   |  END   |  PGDN  |  SCLN  |  QUOT  |  TRNS  |
- * |--------+--------+--------+--------+--------+------------------+---------------.         ,-----------------+--------+--------+--------+--------+--------+--------|
- * |  TRNS  |  TRNS  |  NUM   |  TRNS  |  TRNS  |  TRNS            |  G      |  H  |         |  HOME  |  PGUP  |  END   |  MPRV  |  MPLY  |  MNXT  |  TRNS  |  PSCR  |
- * `--------------------------+--------+--------+------------------+---------+-----|         |--------+--------+--------+--------+--------+--------------------------'
- *                            |  TRNS  |  TRNS  |  TRNS            |  Space  |  V  |         |  TRNS  |  PGDN  |  MUTE  |  VOLD  |  VOLU  |
- *                            `----------------------------------------------------'         `--------------------------------------------'
- */
-
-
-
     [_NAV] = LAYOUT(
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  , KC_TRNS  ,  KC_TRNS  ,  LSFT(KC_PGUP)  ,                                                                       KC_INS   ,  KC_HOME  ,  KC_PGUP  ,  KC_PAUS  ,  KC_LBRC  ,  KC_TRNS, 
-        KC_TRNS  ,  KC_LGUI  ,  KC_LALT  , KC_TRNS  ,  KC_TRNS  ,  KC_TRNS        ,                                                                       KC_DEL   ,  KC_END   ,  KC_PGDN  ,  KC_SCLN  ,  KC_QUOT  ,  KC_TRNS, 
-        KC_TRNS  ,  KC_TRNS  ,  KC_NUM   , KC_TRNS  ,  KC_TRNS  ,  KC_TRNS        ,  KC_HOME  ,  KC_END   ,                       KC_MUTE  ,  KC_PGUP  ,  KC_END   ,  KC_MPRV  ,  KC_MPLY  ,  KC_MNXT  ,  KC_TRNS  ,  KC_PSCR,
-                                           KC_TRNS  ,  KC_TRNS  ,  KC_TRNS        ,  KC_TRNS  ,  KC_TRNS  ,                       KC_MPLY  ,  KC_MPRV  ,  KC_VOLD  ,  KC_VOLU  ,  KC_MNXT
+        KC_TRNS, KC_1, KC_2, KC_3, KC_4, KC_5, KC_INS, KC_HOME, KC_PGUP, KC_PAUS, KC_LBRC, KC_DEL,
+        KC_TRNS, KC_6, KC_7, KC_8, KC_9, KC_0, KC_DEL, KC_END, KC_PGDN, KC_SCLN, KC_QUOT, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_HOME, KC_END, KC_MUTE, KC_PGUP, KC_PSCR, KC_SCRL, KC_MPLY, KC_PAUS, KC_TRNS, KC_PSCR,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_MPLY, KC_MPRV, KC_VOLD, KC_VOLU, KC_MNXT
     ),
-
-/*
- * Layer: Symbol Layer
- *
- * ,-----------------------------------------------.                                             ,-----------------------------------------------.
- * |  ½     |  1  |  2  |  3     |  4     |  5     |                                             |  6     |  7     |  8     |  9  |  0  |  +     |
- * |--------+-----+-----+--------+--------+--------|                                             |--------+--------+--------+-----+-----+--------|
- * |  LSFT  |  !  |  "  |  #     |  ¤     |  /     |                                             |  (     |  )     |  ´     |  ¨  |  '  |  NO    |
- * |--------+-----+-----+--------+--------+--------+-----------------.         ,-----------------+--------+--------+--------+-----+-----+--------|
- * |  LSFT  |  <  |  @  |  £     |  $     |  &     |  \     |  |     |         |  TRNS  |  ^     |  {     |  }     |  [     |  ]  |  -  |  TRNS  |
- * `--------------------+--------+--------+--------+--------+--------|         |--------+--------+--------+--------+--------+--------------------'
- *                      |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |         |  TRNS  |  TRNS  |  TRNS  |  RALT  |  TRNS  |
- *                      `--------------------------------------------'         `--------------------------------------------'
- */
-
-
     [_SYM] = LAYOUT(
-        KC_GRV   ,  KC_1        ,  KC_2        ,  KC_3        ,  KC_4        ,  KC_5        ,                                                                                                      KC_6         ,  KC_7        ,  KC_8        ,  KC_9        ,  KC_0     ,  KC_MINS  , 
-        KC_LSFT  ,  LSFT(KC_1)  ,  LSFT(KC_2)  ,  LSFT(KC_3)  ,  LSFT(KC_4)  ,  LSFT(KC_7)  ,                                                                                                      LSFT(KC_8)   ,  LSFT(KC_9)  ,  KC_EQL      ,  KC_RBRC     ,  KC_NUHS  ,  KC_TRNS  , 
-        KC_LSFT  ,  KC_NUBS     ,  RALT(KC_2)  ,  RALT(KC_3)  ,  RALT(KC_4)  ,  LSFT(KC_6)  ,  RALT(KC_NUBS)  ,  RALT(KC_EQL)  ,                                           KC_TRNS  ,  KC_RCBR  ,  RALT(KC_7)   ,  RALT(KC_0)  ,  RALT(KC_8)  ,  RALT(KC_9)  ,  KC_SLSH  ,  KC_TRNS  ,  
-                                                  KC_TRNS     ,  KC_TRNS     ,  KC_TRNS     ,  KC_TRNS        ,  KC_TRNS       ,                                           KC_TRNS  ,  KC_TRNS  ,  KC_TRNS      ,  KC_RALT     ,  KC_TRNS
+        KC_GRV, KC_1, KC_2, KC_3, KC_4, KC_5, KC_6, KC_7, KC_8, KC_9, KC_0, KC_MINS,
+        KC_LSFT, S(KC_1), S(KC_2), S(KC_3), S(KC_4), S(KC_7), S(KC_8), S(KC_9), KC_EQL, KC_RBRC, KC_NUHS, KC_TRNS,
+        KC_LSFT, KC_NUBS, RALT(KC_2), RALT(KC_3), RALT(KC_4), S(KC_6), RALT(KC_NUBS), RALT(KC_EQL), KC_TRNS, S(KC_RBRC), RALT(KC_7), RALT(KC_0), RALT(KC_8), RALT(KC_9), KC_SLSH, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_RALT, KC_TRNS
     ),
-
-
-/*
- * Layer: ALT Symbol Layer
- *
- * ,-----------------------------------------------------.                                             ,--------------------------------------------------.
- * |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |                                             |  TRNS  |  TRNS  |  TRNS  |  ø  |  TRNS  |  +     |
- * |--------+--------+--------+--------+--------+--------|                                             |--------+--------+--------+-----+--------+--------|
- * |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |                                             |  \     |  *     |  |     |  ~  |  TRNS  |  TRNS  |
- * |--------+--------+-----+-----------+--------+--------+-----------------.         ,-----------------+--------+--------+--------+-----+--------+--------|
- * |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |         |  TRNS  |  TRNS  |  <     |  >     |  /     |  =  |  <     |  TRNS  |
- * `--------------------------+--------+--------+--------+--------+--------|         |--------+--------+--------+--------+--------+-----------------------'
- *                            |  TRNS  |  TRNS  |  TRNS  |  TRNS  |  TRNS  |         |  TRNS  |  HOME  |  TRNS  |  RALT  |  END   |
- *                            `--------------------------------------------'         `--------------------------------------------'
- */
-
-    [_SYM_ALT] = LAYOUT(
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                                                                              KC_TRNS        ,  KC_TRNS        ,  KC_TRNS       ,  KC_QUOT        ,  KC_TRNS        ,  KC_DEL  ,  
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                                                                              RALT(KC_NUBS)  ,  LSFT(KC_NUHS)  ,  RALT(KC_EQL)  ,  RALT(KC_RBRC)  ,  KC_TRNS        ,  KC_TRNS  ,  
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                              KC_TRNS  ,  KC_TRNS  ,  KC_NUBS        ,  LSFT(KC_NUBS)  ,  LSFT(KC_7)    ,  LSFT(KC_0)     ,  SS_ARROW_FUNC  ,  KC_TRNS  ,  
-                                            KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                              KC_TRNS  ,  KC_HOME  ,  KC_PGUP        ,  KC_PGDN        ,  KC_END
-    ),
-
-/*
- * Base Layer: Function Layer
- *
- * ,-------------------------------------------------.                                                  ,--------------------------------------------------------------------------------.
- * |  TAB  |  F9  |  F10  |  F11   |  F12   |  TRNS  |                                                  |  NUM7          |  NUM8        |  NUM9        |  /            |   *    |  Bksp  |
- * |-------+------+-------+--------+--------+--------|                                                  |----------------+--------------+--------------+---------------+--------+--------|
- * |  TRNS |  F5  |  F6   |  F7    |  F8    |  TRNS  |                                                  |  NUM4          |  Mouse SUp   |  Mouse up    |  Mouse SDown  |  .     |  Enter |
- * |-------+------+-------+--------+--------+--------+---------------.         ,------------------------+----------------+--------------+--------------+---------------+--------+--------|
- * |  TRNS |  F1  |  F2   |  F3    |  F4    |  F     |  G      |  H  |         |  LSFT  |  TRNS         |  NUM1          |  Mouse left  |  Mouse down  |  Mouse right  |  TRNS  |  RCTL  |
- * `----------------------+--------+--------+--------+---------+-----|         |--------+---------------+----------------+--------------+--------------+---------------------------------'
- *                        |  TRNS  |  TRNS  |  C     |  Space  |  V  |         |  LCTL  |  Mouse Bleft  |  Mouse Bright  |  ,           |  .           |
- *                        `------------------------------------------'         `-----------------------------------------------------------------------'
- */
-
     [_FUNCTION] = LAYOUT(
-        KC_TAB   ,  KC_F9  ,  KC_F10  ,  KC_F11   ,  KC_F12   ,  KC_TRNS  ,                                                                               KC_P7       ,  KC_P8    ,  KC_P9    ,  KC_PSLS  ,  KC_PAST  ,  KC_PMNS  ,  
-        KC_TRNS  ,  KC_F5  ,  KC_F6   ,  KC_F7    ,  KC_F8    ,  KC_TRNS  ,                                                                               KC_P4       ,  _______  ,  _______  ,  _______  ,  KC_PCMM  ,  KC_PEQL  ,  
-        KC_TRNS  ,  KC_F1  ,  KC_F2   ,  KC_F3    ,  KC_F4    ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                            KC_LSFT  ,  KC_TRNS     ,  KC_P1       ,  _______  ,  _______  ,  _______  ,  KC_TRNS  ,  KC_RCTL  , 
-                                         KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                            KC_LCTL  ,  _______     ,  _______     ,  KC_TRNS  ,  KC_TRNS
+        KC_TAB, KC_F1, KC_F2, KC_F3, KC_F4, KC_F5, KC_F6, KC_F7, KC_F8, KC_F9, KC_F10, KC_F11,
+        KC_TRNS, KC_F5, KC_F6, KC_F7, A(KC_F4), C(S(KC_R)), KC_P4, MS_WHLU, MS_UP, MS_WHLD, KC_PCMM, KC_F12,
+        KC_TRNS, LCA(KC_F1), LCA(KC_F2), KC_F3, KC_F4, KC_NO, KC_TRNS, KC_TRNS, KC_LSFT, KC_TRNS, KC_P1, MS_LEFT, MS_DOWN, MS_RGHT, KC_TRNS, KC_RCTL,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_LCTL, MS_BTN1, MS_BTN2, KC_TRNS, KC_TRNS
     ),
     [_ADJUST] = LAYOUT(
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  DF(0)    ,  KC_TRNS  ,  KC_TRNS  ,                                                                            KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS   ,  KC_TRNS  ,  
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  DF(1)    ,  KC_TRNS  ,  KC_TRNS  ,                                                                            _______  ,  _______  ,  _______  ,  _______  ,  _______   ,  KC_TRNS  , 
-        KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  DF(2)    ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                             KC_TRNS  , KC_TRNS  ,  KC_TRNS  ,  _______  ,  _______  ,  _______  ,  _______  ,  KC_TRNS  , 
-                                            KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,                             KC_TRNS  , KC_TRNS  ,  KC_TRNS  ,  KC_TRNS  ,  KC_TRNS
-    ),  
-
-
+        KC_TRNS, KC_TRNS, KC_TRNS, DF(_QWERTY), KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, DF(_GAMING), KC_TRNS, KC_TRNS, UG_TOGG, UG_SATU, UG_HUEU, UG_VALU, UG_NEXT, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, DF(_ALT), KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, UG_SATD, UG_HUED, UG_VALD, UG_PREV, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS
+    ),
+    [_SYM_ALT] = LAYOUT(
+        KC_TRNS, C(KC_F1), C(KC_F2), C(KC_F3), C(KC_F4), S(KC_5), S(KC_RBRC), KC_TRNS, KC_TRNS, KC_QUOT, KC_TRNS, KC_DEL,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, RALT(KC_NUBS), S(KC_NUHS), RALT(KC_EQL), RALT(KC_RBRC), KC_TRNS, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_NUBS, S(KC_NUBS), S(KC_7), S(KC_0), SS_ARROW_FUNC, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, RCTL(RGUI(KC_LEFT)), RCTL(RGUI(KC_DOWN)), RCTL(RGUI(KC_UP)), RCTL(RGUI(KC_RGHT))
+    ),
+    [_EXTRA] = LAYOUT(
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS,
+        KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS, KC_TRNS
+    ),
 };
 
 
