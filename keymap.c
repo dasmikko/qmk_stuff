@@ -442,9 +442,19 @@ static void render_status(void) {
 
 // Used to draw on to the oled screen
 bool oled_task_user(void) {
+    // Burn-in protection. Drawing anything turns the OLED back on and restarts
+    // QMK's own timeout, so the animations would keep both screens lit forever.
+    // Stop drawing once idle; the slave mirrors the master's on/off state.
     if (is_keyboard_master()) {
+        if (last_input_activity_elapsed() > OLED_TIMEOUT) {
+            oled_off();
+            return false;
+        }
         render_status();
     } else {
+        if (!is_oled_on()) {
+            return false;
+        }
         #ifdef BONGOCAT_ENABLE
             //render_bongocat();  // renders bongocat
             draw_bongo(false);

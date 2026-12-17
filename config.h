@@ -58,6 +58,8 @@
 
 #define SPLIT_WPM_ENABLE
 #define SPLIT_TRANSPORT_MIRROR
+
+#define OLED_TIMEOUT 30000 // screens off after 30s idle (burn-in protection)
     
 
 #define I2C1_CLOCK_SPEED  1000000
