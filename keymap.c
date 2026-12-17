@@ -2,6 +2,7 @@
 #include "keymap_danish.h"
 #include "sendstring_danish.h"
 #include "stdio.h"
+#include <string.h>
 #include "os_detection.h"
 
 
@@ -342,79 +343,204 @@ void keyboard_pre_init_user(void) {
 
 
 #ifdef OLED_ENABLE
+// ---- Left (master) status screen: 128x64, 21 cols x 8 rows of text ----
+
+#define OLED_COLS     21
+#define OLED_FRAME_MS 33 // ~30 fps cap for the animated parts
+
+// Our own copy of the OLED font so we can draw glyphs at 2x size.
+#include OLED_FONT_H
+
+static const char *layer_name(uint8_t layer) {
+    switch (layer) {
+        case _QWERTY:   return "QWERTY";
+        case _GAMING:   return "GAMING";
+        case _ALT:      return "NUMPAD";
+        case _NAV:      return "NAVIGATION";
+        case _SYM:      return "SYMBOLS";
+        case _SYM_ALT:  return "SYM ALT";
+        case _FUNCTION: return "FUNCTION";
+        case _ADJUST:   return "ADJUST";
+        default:        return "???";
+    }
+}
+
+// Write `len` spaces with the given inversion.
+static void oled_pad(uint8_t len, bool invert) {
+    while (len--) oled_write_char(' ', invert);
+}
+
+static uint8_t abs_diff(int16_t a, int16_t b) {
+    int16_t d = a - b;
+    return d < 0 ? -d : d;
+}
+
+// Rows 0-1: name, OS + lock indicators, OS icon (2x2 glyph from glcdfont) on the right.
+static void render_header(void) {
+    static const char os_icon[][2][3] = {
+        {{0x95, 0x96, 0}, {0xb5, 0xb6, 0}}, // apple
+        {{0x97, 0x98, 0}, {0xb7, 0xb8, 0}}, // windows
+        {{0x99, 0x9a, 0}, {0xb9, 0xba, 0}}, // linux
+    };
+    const char *os_name = "";
+    int8_t      icon    = -1;
+    switch (detected_host_os()) {
+        case OS_LINUX:   os_name = "Linux";   icon = 2; break;
+        case OS_WINDOWS: os_name = "Windows"; icon = 1; break;
+        case OS_MACOS:   os_name = "macOS";   icon = 0; break;
+        case OS_IOS:     os_name = "iOS";     icon = 0; break;
+        default:         os_name = "...";     break;
+    }
+
+    led_t leds  = host_keyboard_led_state();
+    bool  blink = (timer_read() / 400) & 1;
+
+    oled_set_cursor(0, 0);
+    oled_write("rekNa", false);
+    oled_pad(OLED_COLS - 2 - 5, false);
+    oled_write(icon >= 0 ? os_icon[icon][0] : "  ", false);
+
+    oled_set_cursor(0, 1);
+    oled_write(os_name, false);
+    oled_pad(8 - strlen(os_name), false);
+    oled_write("CAPS", leds.caps_lock && blink); // blinks while caps lock is on
+    oled_pad(2, false);
+    oled_write("NUM", leds.num_lock);
+    oled_pad(OLED_COLS - 2 - 17, false);
+    oled_write(icon >= 0 ? os_icon[icon][1] : "  ", false);
+}
+
+// y16-18: "KITT" scanner sweeping back and forth; faster the faster you type.
+static void render_scanner(uint8_t wpm) {
+    static int16_t pos = 0;
+    static int8_t  dir = 1;
+
+    pos += dir * (1 + wpm / 25);
+    if (pos >= OLED_DISPLAY_WIDTH - 1) { pos = OLED_DISPLAY_WIDTH - 1; dir = -1; }
+    if (pos <= 0)                      { pos = 0;                      dir = 1; }
+
+    for (uint8_t x = 0; x < OLED_DISPLAY_WIDTH; x++) {
+        uint8_t d = abs_diff(x, pos);
+        oled_write_pixel(x, 16, d < 5);
+        oled_write_pixel(x, 17, d < 10 || (x % 2 == 0)); // dotted rail + glow
+        oled_write_pixel(x, 18, d < 5);
+    }
+}
+
+// y20-37: inverted rounded box with the layer name at 2x size.
+// Leaves y38-39 blank so the mod pills below don't touch it.
+#define LAYER_BOX_Y0 20
+#define LAYER_BOX_Y1 37
+
+static void render_layer(void) {
+    const char *name   = layer_name(get_highest_layer(layer_state | default_layer_state));
+    uint8_t     len    = strlen(name);
+    uint8_t     text_w = len * OLED_FONT_WIDTH * 2 - 2; // drop trailing blank column
+    uint8_t     text_x = (OLED_DISPLAY_WIDTH - text_w) / 2;
+    uint8_t     text_y = LAYER_BOX_Y0 + 2;
+
+    for (uint8_t x = 0; x < OLED_DISPLAY_WIDTH; x++) {
+        // Which font column (if any) sits under this x, at 2x scale.
+        uint8_t glyph_bits = 0;
+        if (x >= text_x && x < text_x + len * OLED_FONT_WIDTH * 2) {
+            uint8_t gx  = (x - text_x) / 2;
+            uint8_t chr = name[gx / OLED_FONT_WIDTH];
+            glyph_bits  = pgm_read_byte(&font[(chr - OLED_FONT_START) * OLED_FONT_WIDTH + gx % OLED_FONT_WIDTH]);
+        }
+
+        bool edge = (x == 0 || x == OLED_DISPLAY_WIDTH - 1);
+        for (uint8_t y = LAYER_BOX_Y0; y <= LAYER_BOX_Y1; y++) {
+            bool corner = edge && (y == LAYER_BOX_Y0 || y == LAYER_BOX_Y1);
+            bool text   = y >= text_y && y < text_y + 16 && (glyph_bits & (1 << ((y - text_y) / 2)));
+            oled_write_pixel(x, y, !corner && !text); // text is knocked out of the filled box
+        }
+    }
+}
+
+// Row 5 (y40-47): modifier pills, rounded and filled while held.
+static void render_mods(void) {
+    static const char *labels[] = {"SFT", "CTL", "ALT", "GUI"};
+    uint8_t            mods     = get_mods() | get_oneshot_mods();
+    bool               active[] = {mods & MOD_MASK_SHIFT, mods & MOD_MASK_CTRL, mods & MOD_MASK_ALT, mods & MOD_MASK_GUI};
+
+    for (uint8_t i = 0; i < 4; i++) {
+        uint8_t col = 1 + i * 5;
+        uint8_t x0  = col * OLED_FONT_WIDTH; // text cells span x0 .. x0+17
+        oled_set_cursor(col, 5);
+        oled_write(labels[i], active[i]);
+
+        // 3px padding on both sides, with the four corners knocked out.
+        for (uint8_t y = 40; y <= 47; y++) {
+            bool corner_row = (y == 40 || y == 47);
+            for (uint8_t p = 1; p <= 3; p++) {
+                bool on = active[i] && !(p == 3 && corner_row);
+                oled_write_pixel(x0 - p, y, on);
+                oled_write_pixel(x0 + 17 + p, y, on);
+            }
+        }
+    }
+}
+
+// Rows 6-7: WPM number + scrolling bar graph with a dotted session-best line.
+#define WPM_GRAPH_X   24
+#define WPM_GRAPH_Y   49
+#define WPM_GRAPH_H   15
+#define WPM_GRAPH_W   (OLED_DISPLAY_WIDTH - WPM_GRAPH_X)
+#define WPM_SAMPLE_MS 500
+
+static void render_wpm(uint8_t wpm) {
+    static uint8_t  history[WPM_GRAPH_W];
+    static uint8_t  best        = 0;
+    static uint16_t last_sample = 0;
+    static bool     drawn       = false;
+
+    char buf[4];
+    oled_set_cursor(0, 6);
+    oled_write("WPM", false);
+    oled_set_cursor(0, 7);
+    snprintf(buf, sizeof(buf), "%3u", wpm);
+    oled_write(buf, wpm >= best && wpm > 0); // inverted while you're at a new best
+
+    if (drawn && timer_elapsed(last_sample) < WPM_SAMPLE_MS) return;
+    last_sample = timer_read();
+    drawn       = true;
+
+    memmove(history, history + 1, WPM_GRAPH_W - 1);
+    history[WPM_GRAPH_W - 1] = wpm;
+    if (wpm > best) best = wpm;
+
+    // Full scale sits a bit above the session best, never below 60 wpm.
+    uint16_t scale  = best < 54 ? 60 : best + best / 8;
+    uint8_t  best_h = (uint16_t)best * WPM_GRAPH_H / scale;
+
+    for (uint8_t i = 0; i < WPM_GRAPH_W; i++) {
+        uint8_t h = (uint16_t)history[i] * WPM_GRAPH_H / scale;
+        if (history[i] && !h) h = 1;
+        for (uint8_t y = 0; y < WPM_GRAPH_H; y++) {
+            bool on = y < h;
+            if (best && y == best_h && i % 3 == 0) on = !on; // dotted best line, visible over bars too
+            oled_write_pixel(WPM_GRAPH_X + i, WPM_GRAPH_Y + WPM_GRAPH_H - 1 - y, on);
+        }
+    }
+}
+
+static void render_status(void) {
+    static uint16_t last_frame = 0;
+    if (timer_elapsed(last_frame) < OLED_FRAME_MS) return;
+    last_frame = timer_read();
+
+    uint8_t wpm = get_current_wpm();
+    render_header();
+    render_scanner(wpm);
+    render_layer();
+    render_mods();
+    render_wpm(wpm);
+}
+
 // Used to draw on to the oled screen
-bool oled_task_user(void) { 
+bool oled_task_user(void) {
     if (is_keyboard_master()) {
-        
-        static const char PROGMEM logo[][2][3] = {
-            {{0x97, 0x98, 0}, {0xb7, 0xb8, 0}},
-            {{0x99, 0x9A, 0}, {0xb9, 0xBA, 0}},
-        };
-
-        int currentOS = detected_host_os();
-
-        // Show OS if detected
-        if (currentOS != OS_UNSURE) {
-            oled_set_cursor(0, 2);
-            if (currentOS == OS_LINUX) {
-                oled_write_P(PSTR("OS: Linux"), false);
-
-                oled_set_cursor(0, 3);
-                oled_write_P(logo[1][0], false);
-                oled_set_cursor(0, 4);
-                oled_write_P(logo[1][1], false);
-            }
-
-            if (currentOS == OS_WINDOWS) {
-                oled_write_P(PSTR("OS: Windows"), false);
-            }
-        }
-        
-
-        oled_set_cursor(2, 5);
-        oled_write_P(PSTR("rekNa"), false);
-        
-
-        
-        oled_set_cursor(0, 0);
-    
-        
-
-        // Host Keyboard Layer Status
-        oled_write_P(PSTR("Layer: "), false);
-        switch (get_highest_layer(layer_state|default_layer_state)) {
-            case _QWERTY:
-                oled_write_P(PSTR("QWERTY\n"), false);
-                break;
-            case _NAV:
-                oled_write_P(PSTR("Nav\n"), false);
-                break;
-            case _SYM:
-                oled_write_P(PSTR("Sym\n"), false);
-                break;
-            case _FUNCTION:
-                oled_write_P(PSTR("Function\n"), false);
-                break;
-            case _ADJUST:
-                oled_write_P(PSTR("Adjust\n"), false);
-                break;
-            case _SYM_ALT:
-                oled_write_P(PSTR("Sym Alt\n"), false);
-                break;
-            case _GAMING:
-                oled_write_P(PSTR("Gamer TM\n"), false);
-                break;
-            case _ALT:
-                oled_write_P(PSTR("Numpad\n"), false);
-                break;
-            default:
-                oled_write_P(PSTR("Undefined\n"), false);
-        }
-
-        // Write host Keyboard LED Status to OLEDs
-        led_t led_usb_state = host_keyboard_led_state();
-        oled_write_P(led_usb_state.num_lock    ? PSTR("NUMLCK ") : PSTR("       "), false);
-        oled_write_P(led_usb_state.caps_lock   ? PSTR("CAPLCK ") : PSTR("       "), false);	
+        render_status();
     } else {
         #ifdef BONGOCAT_ENABLE
             //render_bongocat();  // renders bongocat
