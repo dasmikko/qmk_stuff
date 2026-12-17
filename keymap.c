@@ -125,9 +125,37 @@ tap_dance_action_t tap_dance_actions[] = {
     [TD_TAB_ESCAPE]  = ACTION_TAP_DANCE_TAP_HOLD(KC_TAB, KC_ESC),
 };
 
+#ifdef CONSOLE_ENABLE
+// Chatter logger: prints any key whose press follows its own release faster
+// than a human can re-press (or a hold shorter than a real tap). Watch with
+// `qmk console`. Rows 0-3 are the left half, 4-7 the right half.
+#    ifndef CHATTER_LOG_MS
+#        define CHATTER_LOG_MS 25
+#    endif
+static void chatter_log(keyrecord_t *record) {
+    static uint16_t last_event[MATRIX_ROWS][MATRIX_COLS];
+    static bool     seen[MATRIX_ROWS][MATRIX_COLS];
+
+    if (!IS_KEYEVENT(record->event)) return;
+    uint8_t r = record->event.key.row, c = record->event.key.col;
+    if (r >= MATRIX_ROWS || c >= MATRIX_COLS) return;
+
+    uint16_t dt = TIMER_DIFF_16(record->event.time, last_event[r][c]);
+    if (seen[r][c] && dt < CHATTER_LOG_MS) {
+        uprintf("CHATTER r%u c%u %s after %ums\n", r, c, record->event.pressed ? "re-press" : "short-hold", dt);
+    }
+    last_event[r][c] = record->event.time;
+    seen[r][c]       = true;
+}
+#endif
+
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     tap_dance_action_t *action;
     tap_dance_state_t  *state;
+
+#ifdef CONSOLE_ENABLE
+    chatter_log(record);
+#endif
 
     switch (keycode) {
         case TD(TD_TAB_ESCAPE):

@@ -23,7 +23,7 @@
 #    define RGBLIGHT_VAL_STEP  8
 #endif
 
-#define DEBOUNCE 8
+#define DEBOUNCE 20
 
 #define NO_MUSIC_MODE
 #define LAYER_STATE_16BIT
